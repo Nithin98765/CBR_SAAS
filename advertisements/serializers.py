@@ -10,10 +10,14 @@ class AdvertisementImageSerializer(serializers.ModelSerializer):
     
     
     def get_image(self, obj):
+        if not obj.image:
+            return None
+
+        image_url = obj.image.url
         request = self.context.get('request')
         if request is not None:
-            return request.build_absolute_uri(obj.image.url)
-        return obj.image.url
+            return request.build_absolute_uri(image_url)
+        return image_url
     
 class AdvertisementCreateSerializer(serializers.ModelSerializer):
     
@@ -33,6 +37,7 @@ class AdvertisementCreateSerializer(serializers.ModelSerializer):
             'id',
             'title',
             'description',
+            'category',
             'price',
             'negotiable',
             'state',
@@ -66,12 +71,12 @@ class AdvertisementCreateSerializer(serializers.ModelSerializer):
     
     
     
-class AdvertisemetListSerializer(serializers.ModelSerializer):
+class AdvertisementListSerializer(serializers.ModelSerializer):
     images = AdvertisementImageSerializer(many=True, read_only=True)
     
     image = serializers.SerializerMethodField()
     
-    seller_name = serializers.CharField(source='user.username', read_only=True)
+    seller_name = serializers.CharField(source='seller.full_name', read_only=True)
     
     class Meta:
         model = Advertisement
@@ -79,6 +84,7 @@ class AdvertisemetListSerializer(serializers.ModelSerializer):
             'id',
             'title',
             'description',
+            'category',
             'price',
             'negotiable',
             'state',
@@ -90,7 +96,7 @@ class AdvertisemetListSerializer(serializers.ModelSerializer):
             'attributes',
             'images',
             'image',  # Add the image field here
-            'seller_name'
+            'seller_name',
             'created_at',
             'updated_at'
         ]
