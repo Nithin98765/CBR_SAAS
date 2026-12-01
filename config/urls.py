@@ -16,7 +16,9 @@ Including another URLconf
 """
 
 from django.contrib import admin
-from django.urls import path,include
+from django.conf import settings
+from django.urls import path, include, re_path
+from django.views.static import serve
 from rest_framework_simplejwt.views import TokenRefreshView
 
 urlpatterns = [
@@ -24,4 +26,17 @@ urlpatterns = [
     path("api/auth/", include("accounts.urls")),
     path("api/token/refresh/", TokenRefreshView.as_view(), name="token_refresh"),
     path("api/advertisements/", include("advertisements.urls")),
+]
+
+# User-uploaded advertisement photos need a public URL in development and
+# on the current single-service deployment. For larger deployments, move
+# MEDIA_ROOT to durable object storage/CDN.
+urlpatterns += [
+    re_path(r"^media/(?P<path>.*)$", serve, {"document_root": settings.MEDIA_ROOT}),
+    # Keep image URLs generated before MEDIA_URL was configured working.
+    re_path(
+        r"^advertisements/(?P<path>.*\.(?:jpg|jpeg|png|avif|webp))$",
+        serve,
+        {"document_root": settings.BASE_DIR / "advertisements"},
+    ),
 ]
