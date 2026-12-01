@@ -126,7 +126,9 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 MEDIA_URL = "/media/"
-MEDIA_ROOT = BASE_DIR / "media"
+# Advertisement files already live under BASE_DIR/advertisements/ because
+# this project previously used Django's default empty MEDIA_ROOT.
+MEDIA_ROOT = BASE_DIR
 
 
 # Email
