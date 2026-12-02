@@ -4,6 +4,7 @@ from django.contrib.auth.models import (
     BaseUserManager,
     PermissionsMixin,
 )
+from django.conf import settings
 
 # =====================================
 # CUSTOM USER MANAGER
@@ -114,3 +115,44 @@ class MobileOTP(models.Model):
 
     def __str__(self):
         return f"{self.user.mobile_number} - {self.purpose}"
+    
+
+
+# ====================================
+
+# USER PROFILE MODEL
+
+# =====================================
+
+class UserProfile(models.Model):
+    GENDER_CHOICES = [
+        ("male", "Male"),
+        ("female", "Female"),
+        ("other", "Other"),
+        ("prefer_not_to_say", "Prefer not to say"),
+    ]
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="profile",
+    )
+    
+    gender = models.CharField(max_length=30, choices=GENDER_CHOICES,blank=True,default="")
+    date_of_birth = models.DateField(null=True,blank=True)
+    
+    city = models.CharField(max_length=100,blank=True,default="")
+    locality = models.CharField(max_length=150,blank=True,default="")
+    pincode = models.CharField(max_length=6,blank=True,default="")
+    
+    bio = models.TextField(max_length=500,blank=True,default="")
+    profile_image = models.ImageField(upload_to="profiles/",null=True,blank=True)
+    
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    
+    class Meta:
+        ordering = ["-created_at"]
+        
+    def __str__(self):
+        return f"Profile - {self.user.full_name}"
+    
