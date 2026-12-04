@@ -3,7 +3,7 @@ from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
 from django.contrib.auth import authenticate
 
-from .models import CustomUser
+from .models import CustomUser, UserProfile
 
 
 class SignupSerializer(serializers.Serializer):
@@ -101,3 +101,56 @@ class LoginSerializer(serializers.Serializer):
         attrs["user"] = user
 
         return attrs
+
+
+class UserProfileSerializer(serializers.ModelSerializer):
+    full_name = serializers.CharField(source="user.full_name", required=False)
+    email = serializers.EmailField(source="user.email",required=False, allow_null=True,allow_blank=True)
+    
+    mobile_number = serializers.CharField(source="user.mobile_number",read_only=True)
+    is_mobile_verified = serializers.BooleanField(source="user.is_mobile_verified",read_only=True)
+    
+    
+    class Meta:
+        model = UserProfile
+        
+        fields =[
+            "full_name",
+            "email",
+            "mobile_number",
+            "is_mobile_number",
+            "gender",
+            "date_of_birth",
+            "city",
+            "locality",
+            "pincode",
+            "bio",
+            "profile_image",
+            "created_at",
+            "updated_at",
+        ]
+        
+        read_only_fields = [
+            "created_at",
+            "updated_at"
+        ]
+        
+    def update(self, instance, validated_data):
+        user_data = validated_data.pop("user", {})
+            
+        user = instance.user
+            
+        for field, value in user_data.items():
+            setattr(user,field, value)
+            
+        if user_data:
+            user.save()
+                
+                
+        for field, value in validated_data.items():
+            setattr(instance, field, value)
+                
+        instance.save()
+
+            
+        return instance

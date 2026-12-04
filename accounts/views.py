@@ -5,11 +5,13 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.decorators import api_view, permission_classes
 from django.contrib.auth.hashers import check_password
 from django.utils import timezone
+from rest_framework import generics
 
-from .serializers import SignupSerializer, LoginSerializer
+from .serializers import SignupSerializer, LoginSerializer, UserProfileSerializer
 from .services import create_pending_user
-from .models import CustomUser, MobileOTP
+from .models import CustomUser, MobileOTP, UserProfile
 from rest_framework_simplejwt.tokens import RefreshToken
+
 
 
 class SignupAPIView(APIView):
@@ -147,3 +149,15 @@ class VerifyMobileAPIView(APIView):
             {"success": True, "message": "Mobile number verified."},
             status=status.HTTP_200_OK,
         )
+        
+        
+class UserProfileAPIView(generics.RetrieveUpdateAPIView):
+    serializer_class = UserProfileSerializer
+    permission_classes = [IsAuthenticated]
+    
+    def get_object(self):
+        profile, created = UserProfile.objects.get_or_create(
+            user = self.request.user
+        )
+        
+        return profile
