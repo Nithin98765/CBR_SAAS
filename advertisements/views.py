@@ -2,6 +2,7 @@ from django.shortcuts import render
 import json
 from PIL import Image, UnidentifiedImageError
 from django.db import transaction
+from decimal import Decimal, InvalidOperation
 
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -9,6 +10,8 @@ from rest_framework import status
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework import generics
+from rest_framework.exceptions import ValidationError
+from django.db.models import Q
 
 from .models import Advertisement, AdvertisementImage
 from .serializers import (
@@ -162,5 +165,138 @@ class AdvertisementListAPIView(generics.ListAPIView):
             .prefetch_related('images')
             .order_by('-created_at')
         )
+        
+class AdverstisementSearchAPIView(generics.ListAPIView):
+    serializer_class = AdvertisementListSerializer
+    permission_classes = [AllowAny]
+    
+    def get_queryset(self):
+        queryset = Advertisement.objects.filter(
+            status = "published"
+        ).select_related(
+            "seller"
+        ).prefetch_related(
+            "images"
+        )
+        
+        params = self.request.query_params
+        
+        # 1 keyword search
+        search_query = params.get("q", "").strip()
+        
+        if search_query:
+            queryset = queryset.filter(
+                Q(title__icontains=search_query) |
+                Q(description__icontains=search_query)
+            )
+        
+        # 2 Category filter
+        
+        category = params.get("category", "").strip()
+        
+        if category:
+            valid_categoires = [
+                choice[0]
+                for choice in Advertisement.CATEGORY_CHOICES
+            ]
+            
+            if category not in valid_categoires:
+                raise ValidationError({
+                    "category": "Invalid adverstiment category."
+                })
+            
+            queryset = queryset.filter(category=category)
+            
+        
+        
+        # 3 General Location filter
+        location = params.get("location", "").strip()
+        
+        if location and location.lower() != "india":
+            queryset = queryset.filter(
+                Q(state__icontains=location) |
+                Q(city__icontains=location) |
+                Q(locality__icontains=location)
+            )
+        
+        
+        # 4. Individual location filters
+        state = params.get("state", "").strip()
+        city = params.get("city", "").strip()
+        locality = params.get("locality", "").strip()
+
+        if state:
+            queryset = queryset.filter(state__icontains=state)
+
+        if city:
+            queryset = queryset.filter(city__icontains=city)
+
+        if locality:
+            queryset = queryset.filter(locality__icontains=locality)
+
+        # 5. Minimum price
+        min_price = params.get("min_price")
+
+        if min_price is not None:
+            try:
+                min_price = Decimal(min_price)
+
+                if not min_price.is_finite() or min_price < 0:
+                    raise InvalidOperation
+
+            except (InvalidOperation, ValueError):
+                raise ValidationError({
+                    "min_price": "Enter a valid non-negative price."
+                })
+
+            queryset = queryset.filter(price__gte=min_price)
+
+        # 6. Maximum price
+        max_price = params.get("max_price")
+
+        if max_price is not None:
+            try:
+                max_price = Decimal(max_price)
+
+                if not max_price.is_finite() or max_price < 0:
+                    raise InvalidOperation
+
+            except (InvalidOperation, ValueError):
+                raise ValidationError({
+                    "max_price": "Enter a valid non-negative price."
+                })
+
+            queryset = queryset.filter(price__lte=max_price)
+
+        # 7. Validate price range
+        if (
+            min_price is not None
+            and max_price is not None
+            and min_price > max_price
+        ):
+            raise ValidationError({
+                "price": "Minimum price cannot exceed maximum price."
+            })
+
+        # 8. Sorting
+        sort = params.get("sort", "newest")
+
+        sorting_options = {
+            "newest": "-created_at",
+            "oldest": "created_at",
+            "price_asc": "price",
+            "price_desc": "-price",
+        }
+
+        if sort not in sorting_options:
+            raise ValidationError({
+                "sort": "Invalid sorting option."
+            })
+
+        return queryset.order_by(
+            sorting_options[sort],
+            "-id"
+        )
+
 
 
