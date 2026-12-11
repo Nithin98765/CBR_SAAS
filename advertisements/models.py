@@ -22,6 +22,7 @@ class Advertisement(models.Model):
         ("published", "Published"),
         ("rejected", "Rejected"),
         ("sold", "Sold"),
+        ("paused", "Paused"),
     ]
 
     # Seller information
@@ -99,6 +100,8 @@ class Advertisement(models.Model):
         choices=STATUS_CHOICES,
         default="published",
     )
+
+    moderation_reason = models.CharField(max_length=250, blank=True, default="")
 
     # Timestamps
     created_at = models.DateTimeField(auto_now_add=True)

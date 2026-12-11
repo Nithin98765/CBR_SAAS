@@ -7,7 +7,7 @@ from decimal import Decimal, InvalidOperation
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
-from rest_framework.permissions import IsAuthenticated, AllowAny
+from rest_framework.permissions import IsAuthenticated, AllowAny, IsAdminUser
 from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework import generics
 from rest_framework.exceptions import ValidationError
@@ -18,6 +18,7 @@ from .serializers import (
     AdvertisementCreateSerializer,
     AdvertisementImageSerializer,
     AdvertisementListSerializer,
+    AdminAdvertisementSerializer,
 )
 
 # Create your views here.
@@ -297,6 +298,42 @@ class AdverstisementSearchAPIView(generics.ListAPIView):
             sorting_options[sort],
             "-id"
         )
+
+
+class AdminAdvertisementListAPIView(generics.ListAPIView):
+    """All ads for staff moderation; public listing endpoints hide unpublished ads."""
+    serializer_class = AdminAdvertisementSerializer
+    permission_classes = [IsAuthenticated, IsAdminUser]
+
+    def get_queryset(self):
+        queryset = Advertisement.objects.filter(
+            status__in=["draft", "pending", "published", "rejected", "paused"]
+        ).select_related("seller").prefetch_related("images")
+        status_filter = self.request.query_params.get("status")
+        if status_filter:
+            queryset = queryset.filter(status=status_filter)
+        return queryset.order_by("-created_at")
+
+
+class AdminAdvertisementModerationAPIView(APIView):
+    permission_classes = [IsAuthenticated, IsAdminUser]
+    STATUS_MAP = {"pending": "pending", "approved": "published", "published": "published", "rejected": "rejected", "paused": "paused"}
+
+    def patch(self, request, pk):
+        try:
+            advertisement = Advertisement.objects.get(pk=pk)
+        except Advertisement.DoesNotExist:
+            return Response({"detail": "Advertisement not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        next_status = self.STATUS_MAP.get(request.data.get("status"))
+        valid_statuses = {value for value, _label in Advertisement.STATUS_CHOICES}
+        if not next_status or next_status not in valid_statuses:
+            return Response({"status": ["Choose a valid moderation status."]}, status=status.HTTP_400_BAD_REQUEST)
+
+        advertisement.status = next_status
+        advertisement.moderation_reason = str(request.data.get("reason", ""))[:250]
+        advertisement.save(update_fields=["status", "moderation_reason", "updated_at"])
+        return Response(AdminAdvertisementSerializer(advertisement, context={"request": request}).data)
 
 
 

@@ -111,5 +111,14 @@ class AdvertisementListSerializer(serializers.ModelSerializer):
             return request.build_absolute_uri(image_url)
         
         return image_url
+
+
+class AdminAdvertisementSerializer(AdvertisementListSerializer):
+    seller_name = serializers.CharField(source="seller.full_name", read_only=True)
+    seller_mobile = serializers.CharField(source="seller.mobile_number", read_only=True)
+
+    class Meta(AdvertisementListSerializer.Meta):
+        fields = AdvertisementListSerializer.Meta.fields + ["status", "moderation_reason", "seller_mobile"]
+        read_only_fields = fields
     
     
