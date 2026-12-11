@@ -103,6 +103,8 @@ class Advertisement(models.Model):
 
     moderation_reason = models.CharField(max_length=250, blank=True, default="")
 
+    view_count = models.PositiveBigIntegerField(default=0)
+
     # Timestamps
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

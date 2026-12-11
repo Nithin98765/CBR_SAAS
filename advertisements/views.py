@@ -11,7 +11,7 @@ from rest_framework.permissions import IsAuthenticated, AllowAny, IsAdminUser
 from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework import generics
 from rest_framework.exceptions import ValidationError
-from django.db.models import Q, Count
+from django.db.models import Q, Count, Sum, F
 
 from .models import Advertisement, AdvertisementImage
 from .serializers import (
@@ -179,8 +179,30 @@ class DashboardCountsAPIView(APIView):
             total_ads=Count("id"),
             active_ads=Count("id", filter=Q(status="published")),
             pending_ads=Count("id", filter=Q(status="pending")),
+            total_views=Sum("view_count"),
         )
+        counts["total_views"] = counts["total_views"] or 0
         return Response(counts)
+
+
+class AdvertisementViewAPIView(APIView):
+    """Record one view of a published advertisement."""
+
+    permission_classes = [AllowAny]
+
+    def post(self, request, pk):
+        advertisement = Advertisement.objects.filter(
+            pk=pk, status="published"
+        ).only("id", "seller_id", "view_count").first()
+        if advertisement is None:
+            return Response({"detail": "Advertisement not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        if request.user.is_authenticated and request.user.pk == advertisement.seller_id:
+            return Response({"view_count": advertisement.view_count})
+
+        Advertisement.objects.filter(pk=advertisement.pk).update(view_count=F("view_count") + 1)
+        advertisement.refresh_from_db(fields=["view_count"])
+        return Response({"view_count": advertisement.view_count})
 
 
 class SellerAdvertisementListAPIView(generics.ListAPIView):

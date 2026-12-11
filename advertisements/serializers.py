@@ -97,6 +97,7 @@ class AdvertisementListSerializer(serializers.ModelSerializer):
             'images',
             'image',  # Add the image field here
             'seller_name',
+            'view_count',
             'created_at',
             'updated_at'
         ]
