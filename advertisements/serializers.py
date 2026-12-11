@@ -120,5 +120,11 @@ class AdminAdvertisementSerializer(AdvertisementListSerializer):
     class Meta(AdvertisementListSerializer.Meta):
         fields = AdvertisementListSerializer.Meta.fields + ["status", "moderation_reason", "seller_mobile"]
         read_only_fields = fields
+
+
+class SellerAdvertisementSerializer(AdvertisementListSerializer):
+    class Meta(AdvertisementListSerializer.Meta):
+        fields = AdvertisementListSerializer.Meta.fields + ["status"]
+        read_only_fields = fields
     
     

@@ -11,7 +11,7 @@ from rest_framework.permissions import IsAuthenticated, AllowAny, IsAdminUser
 from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework import generics
 from rest_framework.exceptions import ValidationError
-from django.db.models import Q
+from django.db.models import Q, Count
 
 from .models import Advertisement, AdvertisementImage
 from .serializers import (
@@ -19,6 +19,7 @@ from .serializers import (
     AdvertisementImageSerializer,
     AdvertisementListSerializer,
     AdminAdvertisementSerializer,
+    SellerAdvertisementSerializer,
 )
 
 # Create your views here.
@@ -165,6 +166,34 @@ class AdvertisementListAPIView(generics.ListAPIView):
             .select_related('seller')
             .prefetch_related('images')
             .order_by('-created_at')
+        )
+
+
+class DashboardCountsAPIView(APIView):
+    """Return listing counts for the authenticated seller's dashboard."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        counts = Advertisement.objects.filter(seller=request.user).aggregate(
+            total_ads=Count("id"),
+            active_ads=Count("id", filter=Q(status="published")),
+            pending_ads=Count("id", filter=Q(status="pending")),
+        )
+        return Response(counts)
+
+
+class SellerAdvertisementListAPIView(generics.ListAPIView):
+    """List only the authenticated seller's advertisements, including moderation status."""
+
+    serializer_class = SellerAdvertisementSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        return (
+            Advertisement.objects.filter(seller=self.request.user)
+            .prefetch_related("images")
+            .order_by("-created_at")
         )
         
 class AdverstisementSearchAPIView(generics.ListAPIView):
