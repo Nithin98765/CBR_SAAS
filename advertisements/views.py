@@ -20,6 +20,7 @@ from .serializers import (
     AdvertisementListSerializer,
     AdminAdvertisementSerializer,
     SellerAdvertisementSerializer,
+    SellerAdvertisementUpdateSerializer,
 )
 
 # Create your views here.
@@ -217,6 +218,51 @@ class SellerAdvertisementListAPIView(generics.ListAPIView):
             .prefetch_related("images")
             .order_by("-created_at")
         )
+
+
+class SellerAdvertisementDetailAPIView(generics.RetrieveUpdateDestroyAPIView):
+    """Retrieve, edit, or delete one advertisement owned by the signed-in seller."""
+
+    serializer_class = SellerAdvertisementUpdateSerializer
+    permission_classes = [IsAuthenticated]
+    http_method_names = ["get", "patch", "put", "delete", "head", "options"]
+
+    def get_queryset(self):
+        return Advertisement.objects.filter(seller=self.request.user)
+
+
+class SellerAdvertisementStatusAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+    ACTIONS = {
+        "mark_sold": ("published", "sold"),
+        "pause": ("published", "paused"),
+        "renew": ("paused", "published"),
+    }
+
+    def patch(self, request, pk):
+        advertisement = Advertisement.objects.filter(
+            pk=pk, seller=request.user
+        ).first()
+        if advertisement is None:
+            return Response({"detail": "Advertisement not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        action = request.data.get("action")
+        transition = self.ACTIONS.get(action)
+        if not transition:
+            return Response(
+                {"action": ["Choose mark_sold, pause, or renew."]},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        current_status, next_status = transition
+        if advertisement.status != current_status:
+            return Response(
+                {"detail": f"This ad cannot be {action.replace('_', ' ')} while its status is {advertisement.status}."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        advertisement.status = next_status
+        advertisement.save(update_fields=["status", "updated_at"])
+        return Response(SellerAdvertisementSerializer(advertisement, context={"request": request}).data)
         
 class AdverstisementSearchAPIView(generics.ListAPIView):
     serializer_class = AdvertisementListSerializer

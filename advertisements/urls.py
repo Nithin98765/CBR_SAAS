@@ -4,6 +4,8 @@ from .views import (
     AdvertisementListAPIView,
     DashboardCountsAPIView,
     SellerAdvertisementListAPIView,
+    SellerAdvertisementDetailAPIView,
+    SellerAdvertisementStatusAPIView,
     AdvertisementViewAPIView,
     AdverstisementSearchAPIView,
     AdminAdvertisementListAPIView,
@@ -14,6 +16,8 @@ from .views import (
 urlpatterns = [
     path("dashboard/counts/", DashboardCountsAPIView.as_view(), name="dashboard-counts"),
     path("mine/", SellerAdvertisementListAPIView.as_view(), name="my-advertisements"),
+    path("mine/<int:pk>/", SellerAdvertisementDetailAPIView.as_view(), name="my-advertisement-detail"),
+    path("mine/<int:pk>/status/", SellerAdvertisementStatusAPIView.as_view(), name="my-advertisement-status"),
     path("<int:pk>/view/", AdvertisementViewAPIView.as_view(), name="advertisement-view"),
     path("create/", AdvertisementCreateView.as_view(), name="advertisement-create"),
     path('', AdvertisementListAPIView.as_view(),name='advertisement-list'),

@@ -127,5 +127,10 @@ class SellerAdvertisementSerializer(AdvertisementListSerializer):
     class Meta(AdvertisementListSerializer.Meta):
         fields = AdvertisementListSerializer.Meta.fields + ["status"]
         read_only_fields = fields
+
+
+class SellerAdvertisementUpdateSerializer(AdvertisementCreateSerializer):
+    class Meta(AdvertisementCreateSerializer.Meta):
+        read_only_fields = ["id"]
     
     
