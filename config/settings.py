@@ -16,6 +16,7 @@ import os
 import dj_database_url
 from datetime import timedelta
 from dotenv import load_dotenv
+from django.core.exceptions import ImproperlyConfigured
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -129,6 +130,43 @@ MEDIA_URL = "/media/"
 # Advertisement files already live under BASE_DIR/advertisements/ because
 # this project previously used Django's default empty MEDIA_ROOT.
 MEDIA_ROOT = BASE_DIR
+
+# Use persistent Cloudflare R2 storage when all R2 credentials are configured.
+# Local development continues to use FileSystemStorage.
+R2_ACCOUNT_ID = os.getenv("R2_ACCOUNT_ID", "").strip()
+R2_ACCESS_KEY_ID = os.getenv("R2_ACCESS_KEY_ID", "").strip()
+R2_SECRET_ACCESS_KEY = os.getenv("R2_SECRET_ACCESS_KEY", "").strip()
+R2_BUCKET_NAME = os.getenv("R2_BUCKET_NAME", "").strip()
+R2_PUBLIC_DOMAIN = os.getenv("R2_PUBLIC_DOMAIN", "").strip().removeprefix("https://").strip("/")
+
+R2_SETTINGS = [R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME, R2_PUBLIC_DOMAIN]
+if any(R2_SETTINGS) and not all(R2_SETTINGS):
+    raise ImproperlyConfigured(
+        "Configure R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, "
+        "R2_BUCKET_NAME, and R2_PUBLIC_DOMAIN together."
+    )
+
+if all(R2_SETTINGS):
+    STORAGES = {
+        "default": {
+            "BACKEND": "storages.backends.s3.S3Storage",
+            "OPTIONS": {
+                "access_key": R2_ACCESS_KEY_ID,
+                "secret_key": R2_SECRET_ACCESS_KEY,
+                "bucket_name": R2_BUCKET_NAME,
+                "endpoint_url": f"https://{R2_ACCOUNT_ID}.r2.cloudflarestorage.com",
+                "region_name": "auto",
+                "signature_version": "s3v4",
+                "addressing_style": "path",
+                "custom_domain": R2_PUBLIC_DOMAIN,
+                "url_protocol": "https:",
+                "querystring_auth": False,
+                "default_acl": None,
+                "file_overwrite": False,
+            },
+        },
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    }
 
 
 # Email
