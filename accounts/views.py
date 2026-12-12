@@ -72,6 +72,41 @@ class LoginAPIView(APIView):
         )
 
 
+class AdminLoginAPIView(APIView):
+    """Authenticate staff accounts for the admin console only."""
+
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        serializer = LoginSerializer(data=request.data, context={"request": request})
+        serializer.is_valid(raise_exception=True)
+        user = serializer.validated_data["user"]
+        if not user.is_staff:
+            return Response(
+                {"detail": "This account does not have admin access."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        refresh = RefreshToken.for_user(user)
+        return Response(
+            {
+                "message": "Admin login successful.",
+                "user": {
+                    "id": user.id,
+                    "mobile_number": user.mobile_number,
+                    "full_name": user.full_name,
+                    "is_mobile_verified": user.is_mobile_verified,
+                    "is_staff": user.is_staff,
+                },
+                "tokens": {
+                    "refresh": str(refresh),
+                    "access": str(refresh.access_token),
+                },
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
 class CurrentUserAPIView(APIView):
     """Return the account associated with the supplied access token."""
 

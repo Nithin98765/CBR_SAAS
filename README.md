@@ -23,3 +23,34 @@ development; use a custom domain for production.
 Existing image files are not copied automatically. Any older files still
 available on the server must be migrated before they are removed; files already
 lost from an ephemeral filesystem need to be uploaded again.
+
+## Admin moderation panel
+
+The admin frontend uses a dedicated staff login endpoint and these moderation
+endpoints:
+
+- `POST /api/auth/admin-login/` for staff-only JWT sign-in.
+- `GET /api/advertisements/admin/` to load the moderation queue.
+- `PATCH /api/advertisements/admin/<id>/moderation/` to approve, reject, pause,
+  or return an ad to pending.
+
+Only Django staff users can use the moderation endpoints. Create a superuser
+from the backend environment with:
+
+```bash
+python manage.py createsuperuser
+```
+
+The command prompts for the mobile number, name, email, and password. A
+superuser is active, staff, and mobile-verified, so it can sign in to the admin
+console directly.
+
+For the deployed admin site, add its exact origin to the backend Render
+environment variable `CORS_ALLOWED_ORIGINS`. Keep the user site origin there as
+well, comma-separated, for example:
+
+```text
+CORS_ALLOWED_ORIGINS=https://your-admin-site.onrender.com,https://your-user-site.onrender.com
+```
+
+After changing the backend environment, redeploy the backend service.
