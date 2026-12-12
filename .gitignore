@@ -5,3 +5,5 @@ __pycache__/
 .env
 
 db.sqlite3
+# Demo email settings (local only)
+.env.demo

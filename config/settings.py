@@ -173,15 +173,6 @@ if all(R2_SETTINGS):
     }
 
 
-# Email
-# https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
-
-MAILERS = {
-    "default": {
-        "BACKEND": "django.core.mail.backends.console.EmailBackend",
-    },
-}
-
 
 
 # REST Framework configuration
@@ -215,6 +206,47 @@ CORS_ALLOWED_ORIGINS = [
 
 
 # Allowed hosts
+
+# Load environment variables
+
+load_dotenv(BASE_DIR / ".env")
+# Demo email credentials live in their own file; existing values are not overridden.
+load_dotenv(BASE_DIR / ".env.demo", override=False)
+
+# Email (Gmail SMTP for the demo). Django 6.1 reads this through MAILERS.
+# Console backend is used when no real App Password is set, so local work never
+# fails just because the credentials are missing.
+_email_user = os.getenv("EMAIL_HOST_USER", "")
+_email_password = os.getenv("EMAIL_HOST_PASSWORD", "")
+_smtp_ready = bool(_email_user and _email_password and "PASTE_" not in _email_password)
+DEFAULT_FROM_EMAIL = _email_user or "DISCUSS <no-reply@discuss.local>"
+
+# Brevo email API (HTTPS). When a key is set it is used instead of SMTP, which is
+# needed on hosts that block SMTP ports, such as Render's free plan.
+_brevo_key = os.getenv("BREVO_API_KEY", "")
+BREVO_API_KEY = "" if "PASTE_" in _brevo_key else _brevo_key
+BREVO_SENDER_EMAIL = os.getenv("BREVO_SENDER_EMAIL", "") or _email_user
+BREVO_SENDER_NAME = os.getenv("BREVO_SENDER_NAME", "DISCUSS")
+MAILERS = {
+    "default": {
+        "BACKEND": (
+            "django.core.mail.backends.smtp.EmailBackend"
+            if _smtp_ready
+            else "django.core.mail.backends.console.EmailBackend"
+        ),
+        "OPTIONS": (
+            {
+                "host": os.getenv("EMAIL_HOST", "smtp.gmail.com"),
+                "port": int(os.getenv("EMAIL_PORT", "587")),
+                "use_tls": True,
+                "username": _email_user,
+                "password": _email_password,
+            }
+            if _smtp_ready
+            else {}
+        ),
+    },
+}
 
 SECRET_KEY = os.getenv("SECRET_KEY", "development-only-secret-key")
 

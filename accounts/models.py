@@ -13,12 +13,10 @@ from django.conf import settings
 
 class CustomUserManager(BaseUserManager):
 
-    def create_user(self, mobile_number, password=None, **extra_fields):
+    def create_user(self, mobile_number=None, password=None, **extra_fields):
 
-        if not mobile_number:
-            raise ValueError("Mobile number is required")
-
-        mobile_number = mobile_number.strip()
+        # Mobile number is optional; stored as NULL when not given
+        mobile_number = (mobile_number or "").strip() or None
 
         user = self.model(mobile_number=mobile_number, **extra_fields)
 
@@ -50,7 +48,7 @@ class CustomUserManager(BaseUserManager):
 
 class CustomUser(AbstractBaseUser, PermissionsMixin):
 
-    mobile_number = models.CharField(max_length=16, unique=True)
+    mobile_number = models.CharField(max_length=16, unique=True, null=True, blank=True)
     
     email = models.EmailField(max_length=255, unique=True, null=True, blank=True)
 
@@ -63,6 +61,8 @@ class CustomUser(AbstractBaseUser, PermissionsMixin):
     is_superuser = models.BooleanField(default=False)
 
     is_mobile_verified = models.BooleanField(default=False)
+
+    is_email_verified = models.BooleanField(default=False)
 
     date_joined = models.DateTimeField(auto_now_add=True)
 
@@ -88,6 +88,10 @@ class MobileOTP(models.Model):
         MOBILE_VERIFICATION = ("MOBILE_VERIFICATION", "Mobile Verification")
 
         PASSWORD_RESET = ("PASSWORD_RESET", "Password Reset")
+
+        EMAIL_VERIFICATION = ("EMAIL_VERIFICATION", "Email Verification")
+
+        LOGIN_OTP = ("LOGIN_OTP", "Login OTP")
 
     user = models.ForeignKey(
         CustomUser, on_delete=models.CASCADE, related_name="otp_records"

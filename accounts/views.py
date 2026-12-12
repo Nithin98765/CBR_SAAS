@@ -7,11 +7,54 @@ from django.contrib.auth.hashers import check_password
 from django.utils import timezone
 from rest_framework import generics
 
-from .serializers import SignupSerializer, LoginSerializer, UserProfileSerializer
-from .services import create_pending_user
+from .serializers import (
+    SignupSerializer,
+    LoginSerializer,
+    UserLoginSerializer,
+    LoginOTPSerializer,
+    UserProfileSerializer,
+    find_account,
+)
+from .services import (
+    OTPError,
+    create_pending_user,
+    issue_email_otp,
+    verify_email_otp,
+)
 from .models import CustomUser, MobileOTP, UserProfile
 from rest_framework_simplejwt.tokens import RefreshToken
 
+
+def _mask_email(email):
+    name, _, domain = email.partition("@")
+    return f"{name[:1]}{'*' * max(len(name) - 1, 2)}@{domain}"
+
+
+def _otp_error_response(error):
+    data = {"detail": error.message}
+    if error.retry_after:
+        data["retry_after"] = error.retry_after
+    return Response(data, status=error.status_code)
+
+
+def _login_response(user):
+    refresh = RefreshToken.for_user(user)
+    return Response(
+        {
+            "message": "Login successful.",
+            "user": {
+                "id": user.id,
+                "mobile_number": user.mobile_number,
+                "full_name": user.full_name,
+                "is_mobile_verified": user.is_mobile_verified,
+            },
+            "tokens": {
+                "refresh": str(refresh),
+                "access": str(refresh.access_token),
+            },
+        },
+        status=status.HTTP_200_OK,
+    )
 
 
 class SignupAPIView(APIView):
@@ -24,49 +67,107 @@ class SignupAPIView(APIView):
 
         serializer.is_valid(raise_exception=True)
 
-        user = create_pending_user(
-            full_name=serializer.validated_data["full_name"],
-            email=serializer.validated_data.get("email"),
-            mobile_number=serializer.validated_data["mobile_number"],
-            password=serializer.validated_data["password"],
-        )
+        try:
+            user = create_pending_user(
+                full_name=serializer.validated_data["full_name"],
+                email=serializer.validated_data["email"],
+                mobile_number=serializer.validated_data.get("mobile_number"),
+                password=serializer.validated_data["password"],
+            )
+        except OTPError as error:
+            return _otp_error_response(error)
 
         return Response(
             {
                 "success": True,
-                "message": "Account created. Please verify your mobile number.",
+                "message": "Account created. Enter the 6-digit code sent to your email.",
                 "data": {
-                    "mobile_number": user.mobile_number,
-                    "full_name": user.full_name,
                     "email": user.email,
-                    "is_mobile_verified": user.is_mobile_verified,
+                    "full_name": user.full_name,
+                    "mobile_number": user.mobile_number,
+                    "is_email_verified": user.is_email_verified,
                 },
             },
             status=status.HTTP_201_CREATED,
         )
 
 
-class LoginAPIView(APIView):
+class VerifyEmailAPIView(APIView):
+    """Signup step: confirm the emailed code, which activates the account."""
+
     permission_classes = [AllowAny]
 
     def post(self, request):
-        serializer = LoginSerializer(data=request.data, context={"request": request})
+        email = str(request.data.get("email", "")).strip()
+        otp = str(request.data.get("otp", "")).strip()
+        user = find_account(email=email)
+
+        if not user or user.is_email_verified:
+            return Response(
+                {"detail": "Account not found or already verified."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            verify_email_otp(user, MobileOTP.OTPPurpose.EMAIL_VERIFICATION, otp)
+        except OTPError as error:
+            return _otp_error_response(error)
+
+        user.is_email_verified = True
+        user.is_active = True
+        user.save(update_fields=["is_email_verified", "is_active"])
+
+        return Response(
+            {"success": True, "message": "Email verified. You can sign in now."},
+            status=status.HTTP_200_OK,
+        )
+
+
+class ResendSignupOTPAPIView(APIView):
+    """Signup step: send a new verification code, after the 60-second wait."""
+
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        email = str(request.data.get("email", "")).strip()
+        user = find_account(email=email)
+
+        if not user or user.is_email_verified:
+            return Response(
+                {"detail": "Account not found or already verified."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            issue_email_otp(user, MobileOTP.OTPPurpose.EMAIL_VERIFICATION)
+        except OTPError as error:
+            return _otp_error_response(error)
+
+        return Response(
+            {"success": True, "message": f"A new code was sent to {_mask_email(user.email)}."},
+            status=status.HTTP_200_OK,
+        )
+
+
+class LoginAPIView(APIView):
+    """Login step 1: check email or mobile plus password, then email a login code."""
+
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        serializer = UserLoginSerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
         user = serializer.validated_data["user"]
-        refresh = RefreshToken.for_user(user)
+
+        try:
+            issue_email_otp(user, MobileOTP.OTPPurpose.LOGIN_OTP)
+        except OTPError as error:
+            return _otp_error_response(error)
+
         return Response(
             {
-                "message": "Login successful.",
-                "user": {
-                    "id": user.id,
-                    "mobile_number": user.mobile_number,
-                    "full_name": user.full_name,
-                    "is_mobile_verified": user.is_mobile_verified,
-                },
-                "tokens": {
-                    "refresh": str(refresh),
-                    "access": str(refresh.access_token),
-                },
+                "requires_otp": True,
+                "message": f"Enter the 6-digit code sent to {_mask_email(user.email)}.",
             },
             status=status.HTTP_200_OK,
         )
@@ -105,6 +206,24 @@ class AdminLoginAPIView(APIView):
             },
             status=status.HTTP_200_OK,
         )
+
+
+class LoginOTPVerifyAPIView(APIView):
+    """Login step 2: email or mobile, password and the emailed code together."""
+
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        serializer = LoginOTPSerializer(data=request.data, context={"request": request})
+        serializer.is_valid(raise_exception=True)
+        user = serializer.validated_data["user"]
+
+        try:
+            verify_email_otp(user, MobileOTP.OTPPurpose.LOGIN_OTP, serializer.validated_data["otp"])
+        except OTPError as error:
+            return _otp_error_response(error)
+
+        return _login_response(user)
 
 
 class CurrentUserAPIView(APIView):
