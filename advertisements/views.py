@@ -31,7 +31,7 @@ class AdvertisementCreateView(APIView):
     parser_classes = [MultiPartParser, FormParser]
 
     MAX_IMAGES = 5
-    MAX_IMAGE_SIZE_MB = 5 * 1024 * 1024  # 5 MB
+    MAX_IMAGE_SIZE_MB = 10 * 1024 * 1024  # 10 MB per photo
 
     ALLOWED_IMAGE_FORMATS = ["JPEG", "PNG", "AVIF"]
 
@@ -58,7 +58,7 @@ class AdvertisementCreateView(APIView):
             if uploaded_image.size > self.MAX_IMAGE_SIZE_MB:
                 return Response(
                     {
-                        "error": f"Image {uploaded_image.name} exceeds the maximum size of 5 MB."
+                        "error": f"Image {uploaded_image.name} exceeds the maximum size of 10 MB."
                     },
                     status=status.HTTP_400_BAD_REQUEST,
                 )
