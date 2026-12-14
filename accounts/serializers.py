@@ -1,4 +1,5 @@
 import re
+from django.contrib.auth.hashers import check_password
 from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
 from django.contrib.auth import authenticate
@@ -6,13 +7,23 @@ from django.contrib.auth import authenticate
 from .models import CustomUser, UserProfile
 
 
+PASSWORD_RULES = [
+    (lambda pw: len(pw) >= 8, "at least 8 characters"),
+    (lambda pw: re.search(r"[A-Z]", pw), "1 uppercase letter"),
+    (lambda pw: re.search(r"[a-z]", pw), "1 lowercase letter"),
+    (lambda pw: re.search(r"\d", pw), "1 number"),
+    (lambda pw: re.search(r"[^A-Za-z0-9\s]", pw), "1 special character"),
+]
+
+
 class SignupSerializer(serializers.Serializer):
 
     full_name = serializers.CharField(max_length=150)
-    
-    email = serializers.EmailField(max_length=255, required=False, allow_blank=True)
 
-    mobile_number = serializers.CharField(max_length=16)
+    email = serializers.EmailField(max_length=255)
+
+    # Optional. Stored for later use but not verified (no free SMS provider).
+    mobile_number = serializers.CharField(max_length=16, required=False, allow_blank=True, allow_null=True)
 
     password = serializers.CharField(write_only=True, trim_whitespace=False)
 
@@ -25,19 +36,25 @@ class SignupSerializer(serializers.Serializer):
             raise serializers.ValidationError("Full name is required.")
 
         return value
-    
+
     def validate_email(self, value):
-        if value:
-            value = value.strip()
-            if CustomUser.objects.filter(email=value).exists():
-                raise serializers.ValidationError(
-                    "This email address is already registered."
-                )
+        value = value.strip().lower()
+        # A pending account (inactive, never verified) may sign up again to get a new code.
+        registered = (
+            CustomUser.objects.filter(email__iexact=value)
+            .exclude(is_active=False, is_email_verified=False)
+            .exists()
+        )
+        if registered:
+            raise serializers.ValidationError(
+                "This email address is already registered."
+            )
         return value
-    
 
     def validate_mobile_number(self, value):
-        value = value.strip()
+        value = (value or "").strip()
+        if not value:
+            return None
 
         # International format, e.g. +919876543210
         if not re.fullmatch(r"\+[1-9]\d{7,14}", value):
@@ -45,23 +62,99 @@ class SignupSerializer(serializers.Serializer):
                 "Enter a valid mobile number with country code."
             )
 
-        if CustomUser.objects.filter(mobile_number=value).exists():
-            raise serializers.ValidationError(
-                "This mobile number is already registered."
-            )
-
         return value
 
     def validate(self, attrs):
+
+        mobile_number = attrs.get("mobile_number")
+        if mobile_number:
+            taken = CustomUser.objects.filter(mobile_number=mobile_number)
+            pending = find_pending_account(attrs.get("email"))
+            if pending:
+                taken = taken.exclude(pk=pending.pk)
+            if taken.exists():
+                raise serializers.ValidationError(
+                    {"mobile_number": "This mobile number is already registered."}
+                )
 
         if attrs["password"] != attrs["confirm_password"]:
             raise serializers.ValidationError(
                 {"confirm_password": "Passwords do not match."}
             )
 
+        missing = [label for check, label in PASSWORD_RULES if not check(attrs["password"])]
+        if missing:
+            raise serializers.ValidationError(
+                {"password": f"Password must contain: {', '.join(missing)}."}
+            )
+
         validate_password(attrs["password"])
 
         return attrs
+
+
+def find_pending_account(email):
+    """An account that signed up but never verified its email (and is not active)."""
+    if not email:
+        return None
+    return CustomUser.objects.filter(
+        email__iexact=email.strip(), is_active=False, is_email_verified=False
+    ).first()
+
+
+def find_account(email=None, mobile_number=None):
+    """Find an account by email (preferred) or by mobile number."""
+    if email:
+        return CustomUser.objects.filter(email__iexact=email.strip()).first()
+    if mobile_number:
+        return CustomUser.objects.filter(mobile_number=mobile_number.strip()).first()
+    return None
+
+
+class UserLoginSerializer(serializers.Serializer):
+    """Step 1 of sign-in: email or mobile plus password. A login code is then emailed."""
+
+    email = serializers.EmailField(max_length=255, required=False, allow_blank=True)
+
+    mobile_number = serializers.CharField(max_length=16, required=False, allow_blank=True)
+
+    password = serializers.CharField(write_only=True, trim_whitespace=False)
+
+    def validate(self, attrs):
+        email = (attrs.get("email") or "").strip()
+        mobile_number = (attrs.get("mobile_number") or "").strip()
+
+        if not email and not mobile_number:
+            raise serializers.ValidationError(
+                {"detail": "Enter your email or mobile number."}
+            )
+
+        user = find_account(email=email, mobile_number=None if email else mobile_number)
+
+        if user is None or not check_password(attrs["password"], user.password):
+            raise serializers.ValidationError(
+                {"detail": "Invalid email/mobile or password."}
+            )
+
+        if not user.is_email_verified:
+            raise serializers.ValidationError(
+                {"detail": "Please verify your email first. Sign up again with the same email to get a new code."}
+            )
+
+        if not user.is_active:
+            raise serializers.ValidationError(
+                {"detail": "Your account is inactive. Please contact support."}
+            )
+
+        attrs["user"] = user
+
+        return attrs
+
+
+class LoginOTPSerializer(UserLoginSerializer):
+    """Step 2 of sign-in: the same identity and password, plus the emailed code."""
+
+    otp = serializers.CharField(max_length=6, min_length=6)
 
 
 class LoginSerializer(serializers.Serializer):
