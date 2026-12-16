@@ -73,7 +73,8 @@ class CustomUser(AbstractBaseUser, PermissionsMixin):
     REQUIRED_FIELDS = ["full_name", "email"]
 
     def __str__(self):
-        return self.mobile_number
+        # Mobile number is optional, so fall back to email / name (must always return text)
+        return self.mobile_number or self.email or self.full_name
 
 
 # =====================================
