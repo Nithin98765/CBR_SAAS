@@ -304,19 +304,3 @@ SIMPLE_JWT = {
     "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
     "AUTH_HEADER_TYPES": ("Bearer",),
 }
-
-# Temporary test account while emailed codes cannot be sent (see accounts/test_account.py).
-# It signs in with its normal password (checked against the database) but without the
-# emailed code. Built-in default below; set TEST_ACCOUNT_EMAIL=off on the server to switch it off.
-# The password is never stored here: TEST_ACCOUNT_PASSWORD (optional) only resets it on migrate.
-# Quotes or spaces typed around a value in the hosting dashboard are ignored.
-def _env_value(name, default=""):
-    return os.getenv(name, default).strip().strip("\"'").strip()
-
-
-TEST_ACCOUNT_EMAIL = _env_value("TEST_ACCOUNT_EMAIL", "gururaja@gmail.com").lower()
-TEST_ACCOUNT_MOBILE = _env_value("TEST_ACCOUNT_MOBILE", "+919513191196").replace(" ", "")
-if TEST_ACCOUNT_EMAIL in ("off", "none", "false", "0"):
-    TEST_ACCOUNT_EMAIL = TEST_ACCOUNT_MOBILE = ""
-TEST_ACCOUNT_PASSWORD = _env_value("TEST_ACCOUNT_PASSWORD")
-TEST_ACCOUNT_NAME = _env_value("TEST_ACCOUNT_NAME", "Test User")

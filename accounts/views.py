@@ -22,7 +22,6 @@ from .services import (
     verify_email_otp,
 )
 from .models import CustomUser, MobileOTP, UserProfile
-from .test_account import is_test_account
 from rest_framework_simplejwt.tokens import RefreshToken
 
 
@@ -159,10 +158,6 @@ class LoginAPIView(APIView):
         serializer = UserLoginSerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
         user = serializer.validated_data["user"]
-
-        # Temporary test account: signs in without an emailed code (see accounts/test_account.py)
-        if is_test_account(user):
-            return _login_response(user)
 
         try:
             issue_email_otp(user, MobileOTP.OTPPurpose.LOGIN_OTP)
