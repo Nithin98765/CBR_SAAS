@@ -1,11 +1,11 @@
 """
 Temporary test account, used while emailed codes cannot be sent from the server.
 
-The account details come only from environment variables (TEST_ACCOUNT_EMAIL,
-TEST_ACCOUNT_MOBILE, TEST_ACCOUNT_PASSWORD, optional TEST_ACCOUNT_NAME), never from
-the code. After every `migrate` the account is created or updated to match them,
-and it signs in with email/mobile + password only (no emailed code).
-Remove the variables (or set them empty) to switch this off.
+The test account (TEST_ACCOUNT_EMAIL / TEST_ACCOUNT_MOBILE, with built-in defaults in
+settings) signs in with its normal password, checked against the database, but skips
+the emailed code. The password is never in the code. If TEST_ACCOUNT_PASSWORD is set on
+the server, the account is also created or updated after every `migrate`.
+Set TEST_ACCOUNT_EMAIL=off on the server (or remove this file's use) to switch it off.
 """
 
 import logging
@@ -16,16 +16,29 @@ logger = logging.getLogger(__name__)
 
 
 def test_account_enabled():
-    return bool(settings.TEST_ACCOUNT_EMAIL and settings.TEST_ACCOUNT_PASSWORD)
+    """Sign-in without the emailed code is on whenever a test email is configured."""
+    return bool(settings.TEST_ACCOUNT_EMAIL)
 
 
 def is_test_account(user):
-    return test_account_enabled() and (user.email or "").lower() == settings.TEST_ACCOUNT_EMAIL
+    if not test_account_enabled():
+        return False
+    if (user.email or "").lower() == settings.TEST_ACCOUNT_EMAIL:
+        return True
+    return bool(settings.TEST_ACCOUNT_MOBILE) and user.mobile_number == settings.TEST_ACCOUNT_MOBILE
+
+
+def describe_test_account():
+    """One log line saying whether the test account is on (the email is masked, no password)."""
+    if not test_account_enabled():
+        return "Test account: OFF."
+    name, _, domain = settings.TEST_ACCOUNT_EMAIL.partition("@")
+    return f"Test account: ON for {name[:2]}***@{domain} (signs in without an emailed code)."
 
 
 def ensure_test_account(**kwargs):
-    """post_migrate hook: create or update the test account from the environment."""
-    if not test_account_enabled():
+    """post_migrate hook: create or update the test account, only when a password is set on the server."""
+    if not (test_account_enabled() and settings.TEST_ACCOUNT_PASSWORD):
         return
 
     from .models import CustomUser

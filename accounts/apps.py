@@ -6,6 +6,10 @@ class AccountsConfig(AppConfig):
     name = "accounts"
 
     def ready(self):
-        from .test_account import ensure_test_account
+        import logging
+
+        from .test_account import describe_test_account, ensure_test_account
 
         post_migrate.connect(ensure_test_account, sender=self)
+        # Shows in the server logs at every start, so it is easy to see if the settings arrived.
+        logging.getLogger(__name__).warning(describe_test_account())
