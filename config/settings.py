@@ -303,3 +303,10 @@ SIMPLE_JWT = {
     "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
     "AUTH_HEADER_TYPES": ("Bearer",),
 }
+
+# Temporary test account while emailed codes cannot be sent (see accounts/test_account.py).
+# Set these in the environment only; leave them empty to switch the test account off.
+TEST_ACCOUNT_EMAIL = os.getenv("TEST_ACCOUNT_EMAIL", "").strip().lower()
+TEST_ACCOUNT_MOBILE = os.getenv("TEST_ACCOUNT_MOBILE", "").strip()
+TEST_ACCOUNT_PASSWORD = os.getenv("TEST_ACCOUNT_PASSWORD", "")
+TEST_ACCOUNT_NAME = os.getenv("TEST_ACCOUNT_NAME", "Test User").strip()
