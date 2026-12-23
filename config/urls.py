@@ -26,6 +26,7 @@ urlpatterns = [
     path("api/auth/", include("accounts.urls")),
     path("api/token/refresh/", TokenRefreshView.as_view(), name="token_refresh"),
     path("api/advertisements/", include("advertisements.urls")),
+    path("api/messages/", include("messaging.urls")),
 ]
 
 # User-uploaded advertisement photos need a public URL in development and
