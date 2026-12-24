@@ -52,6 +52,7 @@ INSTALLED_APPS = [
     "corsheaders",
     "advertisements",
     "messaging",
+    "locations",
 ]
 
 MIDDLEWARE = [
