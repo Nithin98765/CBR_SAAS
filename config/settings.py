@@ -54,6 +54,7 @@ INSTALLED_APPS = [
     "advertisements",
     "messaging",
     "locations",
+    "subscriptions",
 ]
 
 MIDDLEWARE = [
