@@ -14,6 +14,7 @@ from rest_framework.exceptions import ValidationError
 from django.db.models import Q, Count, Sum, F
 
 from .models import Advertisement, AdvertisementImage
+from subscriptions import services as ad_quota
 from .serializers import (
     AdvertisementCreateSerializer,
     AdvertisementImageSerializer,
@@ -127,7 +128,22 @@ class AdvertisementCreateView(APIView):
         # step 6 : Save the advertisement and images in a transaction atomically
         try:
             with transaction.atomic():
+                # Free ad limit: 1 free ad, then a plan for the category is needed.
+                quota = ad_quota.get_quota(request.user, lock=True)
+                ad_category = serializer.validated_data.get("category")
+                if not ad_quota.can_post(request.user, ad_category, quota):
+                    category_label = dict(Advertisement.CATEGORY_CHOICES).get(ad_category, ad_category)
+                    return Response(
+                        {
+                            "success": False,
+                            "subscription_required": True,
+                            "message": f"You've used your free ad. Subscribe to the {category_label} plan to post more ads.",
+                        },
+                        status=status.HTTP_403_FORBIDDEN,
+                    )
+
                 advertisement = serializer.save(seller=request.user, status="pending")
+                ad_quota.record_post(quota)
 
                 for uploaded_image in uploaded_images:
                     AdvertisementImage.objects.create(
