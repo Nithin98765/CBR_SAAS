@@ -2,7 +2,8 @@ from django.urls import path
 
 from .views import (
     PincodeLookupAPIView,
-    ReverseGeocodeAPIView
+    ReverseGeocodeAPIView,
+    CurrentUserLocationAPIView
 )
 
 urlpatterns = [
@@ -16,5 +17,11 @@ urlpatterns = [
         "reverse-geocode/",
         ReverseGeocodeAPIView.as_view(),
         name="reverse-geocode"
+    ),
+
+    path(
+        "current/",
+        CurrentUserLocationAPIView.as_view(),
+        name="current-location"
     ),
 ]

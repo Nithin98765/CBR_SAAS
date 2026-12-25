@@ -49,7 +49,7 @@ class CustomUserManager(BaseUserManager):
 class CustomUser(AbstractBaseUser, PermissionsMixin):
 
     mobile_number = models.CharField(max_length=16, unique=True, null=True, blank=True)
-    
+
     email = models.EmailField(max_length=255, unique=True, null=True, blank=True)
 
     full_name = models.CharField(max_length=150)
@@ -120,7 +120,6 @@ class MobileOTP(models.Model):
 
     def __str__(self):
         return f"{self.user.mobile_number} - {self.purpose}"
-    
 
 
 # ====================================
@@ -128,6 +127,7 @@ class MobileOTP(models.Model):
 # USER PROFILE MODEL
 
 # =====================================
+
 
 class UserProfile(models.Model):
     GENDER_CHOICES = [
@@ -141,23 +141,52 @@ class UserProfile(models.Model):
         on_delete=models.CASCADE,
         related_name="profile",
     )
-    
-    gender = models.CharField(max_length=30, choices=GENDER_CHOICES,blank=True,default="")
-    date_of_birth = models.DateField(null=True,blank=True)
-    
-    city = models.CharField(max_length=100,blank=True,default="")
-    locality = models.CharField(max_length=150,blank=True,default="")
-    pincode = models.CharField(max_length=6,blank=True,default="")
-    
-    bio = models.TextField(max_length=500,blank=True,default="")
-    profile_image = models.ImageField(upload_to="profiles/",null=True,blank=True)
-    
+
+    gender = models.CharField(
+        max_length=30, choices=GENDER_CHOICES, blank=True, default=""
+    )
+    date_of_birth = models.DateField(null=True, blank=True)
+
+    city = models.CharField(max_length=100, blank=True, default="")
+    locality = models.CharField(max_length=150, blank=True, default="")
+    pincode = models.CharField(max_length=6, blank=True, default="")
+
+    # Preferred location for Discuss recommendations
+
+    preferred_latitude = models.FloatField(null=True, blank=True)
+
+    preferred_longitude = models.FloatField(null=True, blank=True)
+
+    preferred_country = models.CharField(max_length=100, blank=True, default="")
+
+    preferred_state = models.CharField(max_length=100, blank=True, default="")
+
+    preferred_district = models.CharField(max_length=100, blank=True, default="")
+
+    preferred_city = models.CharField(max_length=100, blank=True, default="")
+
+    preferred_locality = models.CharField(max_length=150, blank=True, default="")
+
+    preferred_pincode = models.CharField(max_length=10, blank=True, default="")
+
+    preferred_location_source = models.CharField(
+        max_length=20,
+        choices=[
+            ("current", "Current Location"),
+            ("manual", "Manual Selection"),
+        ],
+        blank=True,
+        default="",
+    )
+
+    bio = models.TextField(max_length=500, blank=True, default="")
+    profile_image = models.ImageField(upload_to="profiles/", null=True, blank=True)
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
-    
+
     class Meta:
         ordering = ["-created_at"]
-        
+
     def __str__(self):
         return f"Profile - {self.user.full_name}"
-    

@@ -7,8 +7,11 @@ from rest_framework.permissions import AllowAny
 from rest_framework import status
 from django.core.cache import cache
 from rest_framework import serializers
+from rest_framework.permissions import IsAuthenticated
 
-from .serializers import ReverseGeocodeSerializer
+from accounts.models import UserProfile
+
+from .serializers import ReverseGeocodeSerializer, UserLocationSerializer
 
 logger = logging.getLogger(__name__)
 
@@ -217,4 +220,110 @@ class ReverseGeocodeAPIView(APIView):
                 "success": False,
                 "message": "Reverse geocoding API returned an invalid response."
             }, status=status.HTTP_502_BAD_GATEWAY)
+            
+
+
+class CurrentUserLocationAPIView(APIView):
+
+    permission_classes = [IsAuthenticated]
+
+    def get_profile(self):
+        profile, created = UserProfile.objects.get_or_create(
+            user=self.request.user
+        )
+        return profile
+
+    def get(self, request):
+
+        profile = self.get_profile()
+
+        if (
+            profile.preferred_latitude is None
+            or profile.preferred_longitude is None
+        ):
+            return Response({
+                "success": True,
+                "has_location": False,
+                "message": "No saved location preference."
+            }, status=status.HTTP_200_OK)
+
+        location = {
+            "latitude": profile.preferred_latitude,
+            "longitude": profile.preferred_longitude,
+            "country": profile.preferred_country,
+            "state": profile.preferred_state,
+            "district": profile.preferred_district,
+            "city": profile.preferred_city,
+            "locality": profile.preferred_locality,
+            "pincode": profile.preferred_pincode,
+            "source": profile.preferred_location_source
+        }
+
+        return Response({
+            "success": True,
+            "has_location": True,
+            "location": location
+        }, status=status.HTTP_200_OK)
+
+    def put(self, request):
+
+        serializer = UserLocationSerializer(data=request.data)
+
+        if not serializer.is_valid():
+            return Response({
+                "success": False,
+                "errors": serializer.errors
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        profile = self.get_profile()
+        data = serializer.validated_data
+
+        profile.preferred_latitude = data["latitude"]
+        profile.preferred_longitude = data["longitude"]
+        profile.preferred_country = data["country"]
+        profile.preferred_state = data["state"]
+        profile.preferred_district = data["district"]
+        profile.preferred_city = data["city"]
+        profile.preferred_locality = data["locality"]
+        profile.preferred_pincode = data["pincode"]
+        profile.preferred_location_source = data["source"]
+
+        profile.save()
+
+        return Response({
+            "success": True,
+            "message": "Location preference saved successfully.",
+            "location": {
+                "latitude": profile.preferred_latitude,
+                "longitude": profile.preferred_longitude,
+                "country": profile.preferred_country,
+                "state": profile.preferred_state,
+                "district": profile.preferred_district,
+                "city": profile.preferred_city,
+                "locality": profile.preferred_locality,
+                "pincode": profile.preferred_pincode,
+                "source": profile.preferred_location_source
+            }
+        }, status=status.HTTP_200_OK)
+
+    def delete(self, request):
+
+        profile = self.get_profile()
+
+        profile.preferred_latitude = None
+        profile.preferred_longitude = None
+        profile.preferred_country = ""
+        profile.preferred_state = ""
+        profile.preferred_district = ""
+        profile.preferred_city = ""
+        profile.preferred_locality = ""
+        profile.preferred_pincode = ""
+        profile.preferred_location_source = ""
+
+        profile.save()
+
+        return Response({
+            "success": True,
+            "message": "Location preference cleared successfully."
+        }, status=status.HTTP_200_OK)
         
