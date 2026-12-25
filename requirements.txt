@@ -7,6 +7,7 @@ gunicorn==27.0.1
 django-cors-headers==4.9.0
 djangorestframework==3.18.3
 djangorestframework_simplejwt==5.5.1
+django-storages[s3]==1.14.6
 idna==3.22
 pillow==13.0.0
 psycopg==3.3.9

@@ -50,6 +50,7 @@ INSTALLED_APPS = [
     "accounts",
     "rest_framework",
     "corsheaders",
+    "storages",
     "advertisements",
     "messaging",
     "locations",
