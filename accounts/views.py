@@ -1,3 +1,5 @@
+from symtable import Class
+
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
@@ -23,6 +25,14 @@ from .services import (
 )
 from .models import CustomUser, MobileOTP, UserProfile
 from rest_framework_simplejwt.tokens import RefreshToken
+
+from django.conf import settings
+from django.db import transaction, IntegrityError
+
+
+from google.oauth2 import id_token
+from google.auth.transport.requests import Request as GoogleRequest
+from google.auth.exceptions import GoogleAuthError
 
 
 def _mask_email(email):
@@ -315,3 +325,122 @@ class UserProfileAPIView(generics.RetrieveUpdateAPIView):
         )
         
         return profile
+    
+    
+class GoogleLoginAPIView(APIView):
+    
+    
+    permission_classes = [AllowAny]
+    
+    def post(self, request):
+        
+        # 1 Recieve Google ID token from the frontend
+        token = request.data.get("id_token")
+        
+        if not token:
+            return Response({"detail": "Google ID Token is required."}, status=status.HTTP_400_BAD_REQUEST)
+        
+        
+        # 2 check backend Google Configuration
+        
+        client_id = getattr(settings, "GOOGLE_CLIENT_ID", None)
+        
+        if not client_id:
+            return Response({"detail": "Google Client ID is not configured."}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        
+        # 3 Verify the Google's ID token
+        
+        try:
+            google_data = id_token.verify_oauth2_token(token, GoogleRequest(), audience=client_id)
+            
+        except (ValueError, GoogleAuthError) as e:
+            return Response({"detail": "Invalid Google ID Token."}, status=status.HTTP_400_BAD_REQUEST)
+        
+        
+        # 4 Validate required Google Claims
+        
+        if google_data.get("iss") not in ["accounts.google.com", "https://accounts.google.com"]:
+            return Response({"detail": "Invalid Google ID Token issuer."}, status=status.HTTP_401_UNAUTHORIZED)
+        
+        if google_data.get("email_verified") is not True:
+            return Response({"detail": "Google email is not verified."}, status=status.HTTP_403_FORBIDDEN)
+        
+        google_id = google_data.get("sub")
+        email = (google_data.get("email") or "").strip().lower()
+        
+        if not google_id or not email:
+            return Response({"detail": "Required Google account information is missing."}, status=status.HTTP_400_BAD_REQUEST)
+        
+        full_name = (
+                google_data.get("name") or email.split("@")[0]
+            ).strip()
+        
+        try:
+            
+            with transaction.atomic():
+                # 5 First identify an existing Google-linked account
+                
+                user =(
+                    CustomUser.objects.select_for_update()
+                    .filter(google_id=google_id)
+                    .first()
+                )
+                
+                # 6 if not linked, find an  existing account by email and link it
+                if user is None:
+                    
+                    user = (
+                        
+                        CustomUser.objects.select_for_update()
+                        .filter(email__iexact=email)
+                        .first()
+                    )
+                if user:
+                    #Prevent linking if the account is already linked to another Google ID
+                    if user.google_id and user.google_id != google_id:
+                        return Response({"detail": "This email is already linked to another Google account."}, status=status.HTTP_409_CONFLICT)
+                    
+                    # A verified Google email can actiave a pending discuss account that has not yet verified its email
+                    
+                    if not user.is_email_verified:
+                        user.is_email_verified = True
+                        user.is_active = True
+                        
+                    elif not user.is_active:
+                        return Response({"detail": "This account is inactive. Please contact support."}, status=status.HTTP_403_FORBIDDEN)
+                    
+                    if not user.google_id:
+                        user.google_id = google_id
+                        
+                    user.save(update_fields=["google_id", "is_email_verified", "is_active"])
+                else:
+
+                    # 7. Create a new Discuss account
+                    user = CustomUser.objects.create_user(
+                        mobile_number=None,
+                        password=None,
+                        email=email,
+                        full_name=full_name,
+                        google_id=google_id,
+                        is_email_verified=True,
+                        is_active=True,
+                    )
+
+                # 8. Ensure the user's profile exists
+                UserProfile.objects.get_or_create(user=user)
+
+        except IntegrityError:
+            return Response(
+                {
+                    "detail": (
+                        "This Google account could not be linked because "
+                        "of an account conflict. Please try again."
+                    )
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        # 9. Return your existing JWT response
+        return _login_response(user)
+                    
+        

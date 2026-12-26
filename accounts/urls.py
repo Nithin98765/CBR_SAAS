@@ -10,7 +10,8 @@ from .views import (
     VerifyMobileAPIView,
     CurrentUserAPIView,
     protected_dashboard_api,
-    UserProfileAPIView
+    UserProfileAPIView,
+    GoogleLoginAPIView,
 
 )
 
@@ -24,6 +25,7 @@ urlpatterns = [
     path("verify-mobile/", VerifyMobileAPIView.as_view(), name="verify-mobile"),
     path("me/", CurrentUserAPIView.as_view(), name="current-user"),
     path("protected/", protected_dashboard_api, name="protected-dashboard"),
-    path("profile/", UserProfileAPIView.as_view(), name="user-profile")
+    path("profile/", UserProfileAPIView.as_view(), name="user-profile"),
+    path("google-login/", GoogleLoginAPIView.as_view(), name="google-login"),
 
 ]

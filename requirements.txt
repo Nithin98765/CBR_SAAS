@@ -17,3 +17,4 @@ python-dotenv==1.2.4
 requests==2.34.2
 sqlparse==0.6.1
 urllib3==2.8.1
+google-auth==2.63.1
