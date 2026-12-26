@@ -137,7 +137,7 @@ class AdvertisementCreateView(APIView):
                         {
                             "success": False,
                             "subscription_required": True,
-                            "message": f"You've used your free ad. Subscribe to the {category_label} plan to post more ads.",
+                            "message": f"You've used your free ad. Buy a {category_label} listing package to post more ads.",
                         },
                         status=status.HTTP_403_FORBIDDEN,
                     )
