@@ -14,6 +14,12 @@ from .views import (
     GoogleLoginAPIView,
 
 )
+from .password_views import (
+    ForgotPasswordAPIView,
+    PasswordChangeAPIView,
+    PasswordChangeSendOTPAPIView,
+    ResetPasswordAPIView,
+)
 
 urlpatterns = [
     path("signup/",SignupAPIView.as_view(),name="signup"),
@@ -27,5 +33,9 @@ urlpatterns = [
     path("protected/", protected_dashboard_api, name="protected-dashboard"),
     path("profile/", UserProfileAPIView.as_view(), name="user-profile"),
     path("google-login/", GoogleLoginAPIView.as_view(), name="google-login"),
+    path("password/forgot/", ForgotPasswordAPIView.as_view(), name="password-forgot"),
+    path("password/reset/", ResetPasswordAPIView.as_view(), name="password-reset"),
+    path("password/change/send-otp/", PasswordChangeSendOTPAPIView.as_view(), name="password-change-send-otp"),
+    path("password/change/", PasswordChangeAPIView.as_view(), name="password-change"),
 
 ]

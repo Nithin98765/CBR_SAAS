@@ -49,12 +49,15 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "accounts",
     "rest_framework",
+    "rest_framework_simplejwt.token_blacklist",
     "corsheaders",
     "storages",
     "advertisements",
     "messaging",
     "locations",
     "subscriptions",
+    "saved",
+    "myaccount",
 ]
 
 MIDDLEWARE = [
@@ -66,6 +69,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "myaccount.middleware.PurgeDeletedAccountsMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
