@@ -35,6 +35,7 @@ class OTPError(Exception):
 EMAIL_SUBJECTS = {
     MobileOTP.OTPPurpose.EMAIL_VERIFICATION: "Verify your DISCUSS account",
     MobileOTP.OTPPurpose.LOGIN_OTP: "Your DISCUSS login code",
+    MobileOTP.OTPPurpose.PASSWORD_RESET: "Your DISCUSS password code",
 }
 
 
