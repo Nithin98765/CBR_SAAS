@@ -30,6 +30,7 @@ urlpatterns = [
     path("api/locations/", include("locations.urls")),
     path("api/subscriptions/", include("subscriptions.urls")),
     path("api/saved/", include("saved.urls")),
+    path("api/account/", include("myaccount.urls")),
 ]
 
 # User-uploaded advertisement photos need a public URL in development and
