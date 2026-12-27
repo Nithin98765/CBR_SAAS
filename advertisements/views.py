@@ -12,6 +12,7 @@ from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework import generics
 from rest_framework.exceptions import ValidationError
 from django.db.models import Q, Count, Sum, F
+from rest_framework.throttling import UserRateThrottle
 
 from .models import Advertisement, AdvertisementImage
 from subscriptions import services as ad_quota
@@ -22,8 +23,15 @@ from .serializers import (
     AdminAdvertisementSerializer,
     SellerAdvertisementSerializer,
     SellerAdvertisementUpdateSerializer,
+    AIGenerateAdvertisementContentSerializer,
 )
 
+from .services.groq_service import (
+    GroqConfigurationError,
+    GroqGenerationError,
+    generate_advertisement_content
+    
+)
 # Create your views here.
 
 
@@ -449,4 +457,59 @@ class AdminAdvertisementModerationAPIView(APIView):
         return Response(AdminAdvertisementSerializer(advertisement, context={"request": request}).data)
 
 
+
+class AIGenerateAdvertisementContentAPIView(APIView):
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+
+        serializer = AIGenerateAdvertisementContentSerializer(
+            data=request.data
+        )
+
+        serializer.is_valid(raise_exception=True)
+
+        category = serializer.validated_data["category"]
+        details = serializer.validated_data["details"]
+
+        try:
+            generated_content = generate_advertisement_content(
+                category=category,
+                details=details,
+            )
+
+            return Response(
+                {
+                    "success": True,
+                    "message": "Advertisement content generated successfully.",
+                    "data": generated_content,
+                },
+                status=status.HTTP_200_OK,
+            )
+
+        except GroqConfigurationError:
+            logger.exception("Groq configuration error.")
+
+            return Response(
+                {
+                    "success": False,
+                    "message": "AI service is not configured properly.",
+                },
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        except GroqGenerationError:
+            logger.exception("Groq advertisement generation error.")
+
+            return Response(
+                {
+                    "success": False,
+                    "message": "Unable to generate advertisement content. Please try again.",
+                },
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
+    
+    
+    
 

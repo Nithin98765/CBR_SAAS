@@ -132,5 +132,52 @@ class SellerAdvertisementSerializer(AdvertisementListSerializer):
 class SellerAdvertisementUpdateSerializer(AdvertisementCreateSerializer):
     class Meta(AdvertisementCreateSerializer.Meta):
         read_only_fields = ["id"]
-    
+
+
+class AIGenerateAdvertisementContentSerializer(serializers.Serializer):
+
+    category = serializers.ChoiceField(
+        choices=[
+            ("car", "Car"),
+            ("property", "Property"),
+        ]
+    )
+
+    details = serializers.JSONField(
+        required=False,
+        default=dict,
+        help_text="Optional details to guide AI advertisement generation.",
+    )
+
+    def validate_details(self, value):
+        if not isinstance(value, dict):
+            raise serializers.ValidationError(
+                "Details must be a JSON object."
+            )
+
+        if len(value) > 30:
+            raise serializers.ValidationError(
+                "Details cannot contain more than 30 key-value pairs."
+            )
+
+        for key, item in value.items():
+
+            if not isinstance(key, str) or not key.strip() or len(key) > 100:
+                raise serializers.ValidationError(
+                    "All keys must be non-empty strings of length at most 100."
+                )
+
+            if item is not None and not isinstance(
+                item, (str, int, float, bool)
+            ):
+                raise serializers.ValidationError(
+                    f"'{key}' must be a string, number, boolean, or null."
+                )
+
+            if isinstance(item, str) and len(item) > 500:
+                raise serializers.ValidationError(
+                    "Each item must not exceed 500 characters."
+                )
+
+        return value
     

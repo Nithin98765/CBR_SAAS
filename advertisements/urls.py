@@ -10,6 +10,7 @@ from .views import (
     AdverstisementSearchAPIView,
     AdminAdvertisementListAPIView,
     AdminAdvertisementModerationAPIView,
+    AIGenerateAdvertisementContentAPIView,
 )
 
 
@@ -24,6 +25,7 @@ urlpatterns = [
     path("search/", AdverstisementSearchAPIView.as_view(), name='adverstiment-search'),
     path("admin/", AdminAdvertisementListAPIView.as_view(), name="admin-advertisement-list"),
     path("admin/<int:pk>/moderation/", AdminAdvertisementModerationAPIView.as_view(), name="admin-advertisement-moderation"),
+    path("ai/generate-content/", AIGenerateAdvertisementContentAPIView.as_view(), name="ai-generate-advertisement-content"),
     
     
 ]
