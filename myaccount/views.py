@@ -1,8 +1,12 @@
+import uuid
+
 from django.contrib.auth.hashers import check_password
 from django.core.validators import validate_email
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
 from rest_framework import status
+from PIL import Image, UnidentifiedImageError
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -43,7 +47,14 @@ def _password_ok(user, password):
     return bool(password) and user.check_password(password)
 
 
-def profile_data(user, extras=None):
+def _photo_url(profile, request):
+    if not profile or not profile.profile_image:
+        return ""
+    url = profile.profile_image.url
+    return request.build_absolute_uri(url) if request is not None else url
+
+
+def profile_data(user, extras=None, request=None):
     extras = extras or extras_for(user)
     profile = UserProfile.objects.filter(user=user).first()
     return {
@@ -62,6 +73,7 @@ def profile_data(user, extras=None):
         "pincode": profile.pincode if profile else "",
         "bio": profile.bio if profile else "",
         "date_joined": user.date_joined.isoformat() if user.date_joined else None,
+        "photo": _photo_url(profile, request),
     }
 
 
@@ -72,7 +84,7 @@ class ProfileAPIView(APIView):
 
     def get(self, request):
         extras = extras_for(request.user)
-        data = profile_data(request.user, extras)
+        data = profile_data(request.user, extras, request)
         if extras.deletion_cancelled_notice:
             # Reported once, after a sign-in brought the account back
             data["deletion_cancelled"] = True
@@ -105,7 +117,7 @@ class ProfileAPIView(APIView):
                     setattr(profile, field, value.strip() if isinstance(value, str) else value)
                 profile.save()
 
-        return Response(profile_data(user, extras))
+        return Response(profile_data(user, extras, request))
 
 
 def _clean_contact(field, value):
@@ -230,7 +242,7 @@ class ContactVerifyAPIView(APIView):
             except Exception:
                 pass
 
-        return Response(profile_data(user))
+        return Response(profile_data(user, request=request))
 
 
 class DeleteSendCodeAPIView(APIView):
@@ -277,3 +289,46 @@ class DeleteAccountAPIView(APIView):
                 "delete_after": extras.delete_after.isoformat(),
             }
         )
+
+
+MAX_PHOTO_BYTES = 5 * 1024 * 1024
+PHOTO_FORMATS = ("JPEG", "PNG")
+
+
+class ProfilePhotoAPIView(APIView):
+    """POST a new profile photo (multipart field "photo", JPG or PNG up to 5 MB); DELETE removes it."""
+
+    permission_classes = [IsAuthenticated]
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request):
+        upload = request.FILES.get("photo")
+        if upload is None:
+            return _error("Choose a photo to upload.", field="photo")
+        if upload.size > MAX_PHOTO_BYTES:
+            return _error("The photo must be under 5 MB.", field="photo")
+        try:
+            picture = Image.open(upload)
+            if picture.format not in PHOTO_FORMATS:
+                return _error("Please choose a JPG or PNG photo.", field="photo")
+            picture.verify()
+            upload.seek(0)
+        except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
+            return _error("This file is not a valid image.", field="photo")
+
+        profile, _ = UserProfile.objects.get_or_create(user=request.user)
+        old = profile.profile_image.name if profile.profile_image else ""
+        extension = "png" if picture.format == "PNG" else "jpg"
+        profile.profile_image.save(f"user-{request.user.pk}-{uuid.uuid4().hex[:10]}.{extension}", upload, save=True)
+        if old:
+            try:
+                profile.profile_image.storage.delete(old)
+            except Exception:
+                pass
+        return Response(profile_data(request.user, request=request))
+
+    def delete(self, request):
+        profile = UserProfile.objects.filter(user=request.user).first()
+        if profile and profile.profile_image:
+            profile.profile_image.delete(save=True)
+        return Response(profile_data(request.user, request=request))
