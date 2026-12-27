@@ -64,3 +64,13 @@ class AccountCode(models.Model):
 
     def __str__(self):
         return f"{self.get_purpose_display()} code for {self.user}"
+
+
+class JobRun(models.Model):
+    """When a scheduled job last ran, so the daily jobs run once a day across all server processes."""
+
+    name = models.CharField(max_length=50, unique=True)
+    last_run = models.DateTimeField(null=True, blank=True)
+
+    def __str__(self):
+        return f"{self.name} (last run {self.last_run})"

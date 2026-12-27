@@ -58,6 +58,7 @@ INSTALLED_APPS = [
     "subscriptions",
     "saved",
     "myaccount",
+    "myads",
 ]
 
 MIDDLEWARE = [

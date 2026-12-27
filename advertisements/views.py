@@ -151,7 +151,7 @@ class AdvertisementCreateView(APIView):
                     )
 
                 advertisement = serializer.save(seller=request.user, status="pending")
-                ad_quota.record_post(quota)
+                ad_quota.record_post(quota, advertisement)
 
                 for uploaded_image in uploaded_images:
                     AdvertisementImage.objects.create(

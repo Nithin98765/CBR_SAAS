@@ -27,8 +27,10 @@ class SavedSearch(models.Model):
     label = models.CharField(max_length=150)
     # Website path with the filters, e.g. /categories/cars?sub=SUV
     path = models.CharField(max_length=500)
-    # Stored for later: alerts are not emailed yet.
+    # Daily email with new matching ads
     alerts = models.BooleanField(default=True)
+    # New ads approved after this time are emailed in the next daily alert
+    last_alerted_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
