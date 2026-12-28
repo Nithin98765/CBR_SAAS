@@ -13,6 +13,7 @@ from rest_framework import generics
 from rest_framework.exceptions import ValidationError
 from django.db.models import Q, Count, Sum, F
 from rest_framework.throttling import UserRateThrottle
+from rest_framework.pagination import PageNumberPagination
 
 from .models import Advertisement, AdvertisementImage
 from subscriptions import services as ad_quota
@@ -29,9 +30,15 @@ from .serializers import (
 from .services.groq_service import (
     GroqConfigurationError,
     GroqGenerationError,
-    generate_advertisement_content
-    
+    generate_advertisement_content,    
 )
+from .services.recommendation_service import (
+    get_locations_recommedations
+)
+
+import logging
+
+logger = logging.getLogger(__name__)
 # Create your views here.
 
 
@@ -510,6 +517,64 @@ class AIGenerateAdvertisementContentAPIView(APIView):
                 status=status.HTTP_502_BAD_GATEWAY,
             )
     
+
+class RecommedationPagination(PageNumberPagination):
+    page_size = 12
+    page_query_param = "page_size"
+    max_page_size = 30
     
+class AdvertisementRecommendationsAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+    
+    def get(self, request):
+
+        category = request.query_params.get(
+            "category", "all"
+        ).strip().lower()
+
+        if category not in ["all", "car", "property"]:
+            return Response(
+                {
+                    "success": False,
+                    "message": "Category must be all, car, or property."
+                },
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        try:
+            queryset = get_locations_recommedations(
+                user=request.user,
+                category=category
+            )
+
+        except ValidationError as exc:
+            return Response(
+                {
+                    "success": False,
+                    "errors": exc.detail
+                },
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        paginator = RecommedationPagination()
+
+        page = paginator.paginate_queryset(
+            queryset,
+            request,
+            view=self
+        )
+
+        serializer = AdvertisementListSerializer(
+            page,
+            many=True,
+            context={"request": request}
+        )
+
+        return paginator.get_paginated_response(
+            serializer.data
+        )
+    
+    
+     
     
 
