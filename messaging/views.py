@@ -45,7 +45,7 @@ class StartConversationAPIView(APIView):
         try:
             advertisement = Advertisement.objects.select_related(
                 "seller"
-            ).get(id=advertisement_id, is_published=True)
+            ).get(id=advertisement_id, status="published")
         except Advertisement.DoesNotExist:
             return Response(
                 {"error": "Advertisement not found or not published."},

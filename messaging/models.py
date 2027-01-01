@@ -31,7 +31,7 @@ class Conversation(models.Model):
                 name="unique_conversation",
             ),
             models.CheckConstraint(
-                condition=Q(buyer=F("seller")),
+                condition=~Q(buyer=F("seller")),
                 name="conversation_buyer_not_seller"
                 
             ),
