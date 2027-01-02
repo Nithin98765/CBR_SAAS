@@ -3,7 +3,7 @@ from .models import Message, Conversation
 
 class MessageSerializer(serializers.ModelSerializer):
     
-    sender_name = serializers.CharField(source='sender.username', read_only=True)
+    sender_name = serializers.CharField(source='sender.full_name', read_only=True)
     
     class Meta:
         model = Message
